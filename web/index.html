@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>时迹 · ScreenTrace</title>
+<meta name="description" content="时迹：本地优先的屏幕时间理解工具。">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>
+  // 桌面窗口模式在样式渲染前确定，避免标题栏闪一下
+  (function () {
+    var app = new URLSearchParams(location.search).get('app') === '1';
+    window.__ST_APP__ = app;
+    if (app) document.documentElement.classList.add('app-mode');
+  })();
+</script>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<!-- ============ 桌面窗口标题栏（仅窗口模式显示） ============ -->
+<div class="titlebar" id="titlebar" aria-hidden="true">
+  <div class="tb-left pywebview-drag-region">
+    <span class="tb-logo" aria-hidden="true">
+      <svg viewBox="0 0 48 48" fill="none">
+        <defs>
+          <linearGradient id="lgTb" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#6EA8FE"/>
+            <stop offset=".55" stop-color="#5EE0C0"/>
+            <stop offset="1" stop-color="#B79CFF"/>
+          </linearGradient>
+        </defs>
+        <circle cx="24" cy="24" r="16" stroke="url(#lgTb)" stroke-width="4.6" stroke-linecap="round"
+                stroke-dasharray="78 100" transform="rotate(-70 24 24)"/>
+        <path d="M24 15v9l6 4" stroke="#e9eef8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </span>
+    <span class="tb-title">时迹</span>
+    <span class="tb-sep"></span>
+    <span class="tb-sub">ScreenTrace</span>
+  </div>
+  <div class="tb-drag pywebview-drag-region"></div>
+  <div class="tb-btns">
+    <button class="win-btn" id="winMin" title="最小化" aria-label="最小化">
+      <svg viewBox="0 0 10 10"><path d="M1.4 5.4h7.2"/></svg>
+    </button>
+    <button class="win-btn" id="winMax" title="最大化" aria-label="最大化">
+      <svg class="i-max" viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7" rx="1"/></svg>
+      <svg class="i-restore" viewBox="0 0 10 10">
+        <rect x="1.2" y="3" width="5.8" height="5.8" rx="1"/>
+        <path d="M3.4 3V1.8h4.8v4.8H7"/>
+      </svg>
+    </button>
+    <button class="win-btn win-close" id="winClose" title="关闭到托盘，记录继续" aria-label="关闭">
+      <svg viewBox="0 0 10 10"><path d="m1.6 1.6 6.8 6.8M8.4 1.6 1.6 8.4"/></svg>
+    </button>
+  </div>
+</div>
+
+<!-- 无边框窗口的八向缩放热区 -->
+<div class="resize-grips" id="resizeGrips" aria-hidden="true">
+  <div data-resize="top"></div>
+  <div data-resize="bottom"></div>
+  <div data-resize="left"></div>
+  <div data-resize="right"></div>
+  <div data-resize="topleft"></div>
+  <div data-resize="topright"></div>
+  <div data-resize="bottomleft"></div>
+  <div data-resize="bottomright"></div>
+</div>
+
+<!-- ============ 左侧导航 ============ -->
+<aside class="sidebar" aria-label="侧边栏">
+  <div class="side-brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 48 48" fill="none">
+        <defs>
+          <linearGradient id="lgSide" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#6EA8FE"/>
+            <stop offset=".55" stop-color="#5EE0C0"/>
+            <stop offset="1" stop-color="#B79CFF"/>
+          </linearGradient>
+        </defs>
+        <circle cx="24" cy="24" r="16" stroke="url(#lgSide)" stroke-width="4" stroke-linecap="round"
+                stroke-dasharray="78 100" transform="rotate(-70 24 24)"/>
+        <path d="M24 15v9l6 4" stroke="#e9eef8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </span>
+    <div class="brand-text">
+      <b class="brand-name">时迹</b>
+      <span class="brand-sub">SCREENTRACE</span>
+    </div>
+    <button class="rail-toggle" id="railToggle" title="收起 / 展开侧栏 (Ctrl+B)" aria-label="收起侧栏">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14.5 6 8.5 12l6 6"/>
+        <path d="M19 5v14" opacity=".45"/>
+      </svg>
+    </button>
+  </div>
+
+  <nav class="nav" id="nav" aria-label="主导航">
+    <a data-tab="today" class="active" title="今日 (Ctrl+1)">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.6V12l3 1.9"/></svg>
+      <span class="nav-label">今日</span><span class="nav-kbd">1</span>
+    </a>
+    <a data-tab="rhythm" title="节律 (Ctrl+2)">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M3.5 13h3.6l2.2-6.2 4 11 2.3-6.3h4.9"/></svg>
+      <span class="nav-label">节律</span><span class="nav-kbd">2</span>
+    </a>
+    <a data-tab="apps" title="应用 (Ctrl+3)">
+      <svg class="ico" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="6.4" height="6.4" rx="1.7"/>
+        <rect x="13.6" y="4" width="6.4" height="6.4" rx="1.7"/>
+        <rect x="4" y="13.6" width="6.4" height="6.4" rx="1.7"/>
+        <rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.7"/>
+      </svg>
+      <span class="nav-label">应用</span><span class="nav-kbd">3</span>
+    </a>
+    <a data-tab="shots" title="截图 (Ctrl+4)">
+      <svg class="ico" viewBox="0 0 24 24">
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2.6"/>
+        <circle cx="9" cy="10" r="1.6"/>
+        <path d="m4.6 17.2 4.5-4.5 3.4 3.4 3-3 3.9 3.9"/>
+      </svg>
+      <span class="nav-label">截图</span><span class="nav-kbd">4</span>
+    </a>
+    <a data-tab="digest" title="思考 (Ctrl+5)">
+      <svg class="ico" viewBox="0 0 24 24">
+        <path d="M12 6.4C10.4 5.1 8.3 4.5 5 4.5v13.3c3.3 0 5.4.6 7 1.9 1.6-1.3 3.7-1.9 7-1.9V4.5c-3.3 0-5.4.6-7 1.9Z"/>
+        <path d="M12 6.4v13.3"/>
+      </svg>
+      <span class="nav-label">思考</span><span class="nav-kbd">5</span>
+    </a>
+    <a data-tab="audit" title="审计 (Ctrl+6)">
+      <svg class="ico" viewBox="0 0 24 24">
+        <path d="M12 3.6 5.6 6v5.2c0 4.2 2.7 7.5 6.4 9.2 3.7-1.7 6.4-5 6.4-9.2V6L12 3.6Z"/>
+        <path d="m9.2 11.9 2 2 3.6-3.8"/>
+      </svg>
+      <span class="nav-label">审计</span><span class="nav-kbd">6</span>
+    </a>
+    <a data-tab="plugins" title="插件 (Ctrl+7)">
+      <svg class="ico" viewBox="0 0 24 24">
+        <rect x="3.6" y="3.6" width="6.8" height="6.8" rx="1.8"/>
+        <rect x="13.6" y="3.6" width="6.8" height="6.8" rx="1.8"/>
+        <rect x="3.6" y="13.6" width="6.8" height="6.8" rx="1.8"/>
+        <path d="M17 13.7v6.6M13.7 17h6.6"/>
+      </svg>
+      <span class="nav-label">插件</span><span class="nav-kbd">7</span>
+    </a>
+    <a data-tab="settings" title="设置 (Ctrl+8)">
+      <svg class="ico" viewBox="0 0 24 24">
+        <path d="M3.8 7.2h9.4M18.2 7.2h2M3.8 16.8h2M10.6 16.8h9.6"/>
+        <circle cx="15.6" cy="7.2" r="2.3"/>
+        <circle cx="8.4" cy="16.8" r="2.3"/>
+      </svg>
+      <span class="nav-label">设置</span><span class="nav-kbd">8</span>
+    </a>
+  </nav>
+
+  <div class="side-bottom">
+    <div class="live-card" id="liveChip" title="查看今日">
+      <span class="pulse"></span>
+      <div class="live-text">
+        <b id="liveText">连接中…</b>
+        <span>本机记录 · 不上传</span>
+      </div>
+    </div>
+    <button class="side-link" id="quitBtn" title="完全退出时迹（后台记录也会停止）">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3.6v8.2"/>
+        <path d="M7.3 6.5a7 7 0 1 0 9.4 0"/>
+      </svg>
+      <span>退出时迹</span>
+    </button>
+  </div>
+</aside>
+
+<!-- ============ 主工作区 ============ -->
+<div class="workspace">
+  <header class="pagebar">
+    <div class="pagebar-inner">
+      <div class="page-heading">
+        <h1 id="pageTitle">今日</h1>
+        <p id="pageSub">今天的时间是怎么流过的</p>
+      </div>
+      <div class="page-tools">
+        <div class="subbar" id="subbar">
+          <button class="icon-btn" id="prevDay" title="前一天" aria-label="前一天">‹</button>
+          <input type="date" id="dateInput" aria-label="选择日期">
+          <button class="icon-btn" id="nextDay" title="后一天" aria-label="后一天">›</button>
+          <button class="btn tiny" id="todayBtn">回到今天</button>
+          <span class="date-label" id="dateLabel"></span>
+          <span class="spacer"></span>
+          <span id="subbarExtra"></span>
+        </div>
+        <div class="page-actions">
+          <button class="btn ghost" id="pauseBtn">暂停记录</button>
+          <button class="btn primary" id="digestBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/>
+            </svg>
+            生成今日思考
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="content">
+    <div class="demo-banner" id="demoBanner" hidden>
+      <span class="dot" style="background:#ffc46b"></span>
+      <span><b>正在展示演示数据</b>（最近 6 天 + 今天，含本地生成的演示截图），先让你看到面板的样子。</span>
+      <button class="btn tiny" id="clearDemoBtn">清除演示数据，开始记录真实的自己</button>
+    </div>
+
+    <main id="view"><div class="loading">正在唤醒时迹…</div></main>
+  </div>
+</div>
+
+<footer class="statusbar">
+  <span class="st-item">时迹 ScreenTrace <span id="verText">v1.3.0</span></span>
+  <span class="sep"></span>
+  <span class="st-item" title="所有数据只保存在本机"><span class="st-dot"></span>本地优先 · 数据仅存本机</span>
+  <span class="grow"></span>
+  <span class="st-item" title="暂停记录并收起窗口">Ctrl+Shift+P 隐私急救</span>
+</footer>
+
+<div id="toasts" aria-live="polite" aria-atomic="false"></div>
+<div id="tip" hidden></div>
+<div id="modalRoot"></div>
+
+<noscript><div style="padding:40px;text-align:center">时迹面板需要启用 JavaScript。</div></noscript>
+<script src="/app.js"></script>
+</body>
+</html>

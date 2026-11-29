@@ -1,0 +1,20 @@
+# 本机运行数据（含 API token、数据库、截图、日志、配置）
+data/
+data_qa/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# 构建产物
+dist/
+build/
+*.zip
+*.zip.sha256
+
+# 本地环境与系统文件
+.env
+.env.*
+.DS_Store
+Thumbs.db

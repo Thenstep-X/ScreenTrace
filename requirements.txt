@@ -1,0 +1,22 @@
+# 运行环境：Windows 10/11 + Python 3.11+
+# 安装：python -m pip install -r requirements.txt
+# 版本按 1.1.0 交付环境锁定；如需更宽松的范围，可删除 == 后的版本号。
+Pillow==11.3.0
+psutil==7.2.2
+pystray==0.19.5
+pywebview==6.2.1
+pythonnet==3.2.1
+jieba==0.42.1
+# winrt 采用 Windows SDK 版本号，保持范围以避免新机器上无对应轮子
+winrt-runtime>=4.2,<5
+winrt-Windows.Foundation>=2.0
+winrt-Windows.Foundation.Collections>=2.0
+winrt-Windows.Globalization>=2.0
+winrt-Windows.Graphics.Imaging>=2.0
+winrt-Windows.Media.Ocr>=2.0
+winrt-Windows.Storage>=2.0
+winrt-Windows.Storage.Streams>=2.0
+# 摄像头 / 语音插件的本地依赖；不装也能启动，组件会给出提示
+numpy==2.4.6
+opencv-python-headless==4.10.0.84
+sounddevice==0.5.6
