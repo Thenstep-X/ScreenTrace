@@ -5,7 +5,7 @@ import threading
 import time
 import webbrowser
 
-from . import VERSION, demo
+from . import VERSION, demo, shortcut
 from .collector import Collector
 from .config import Config
 from .db import DB
@@ -104,6 +104,11 @@ class App:
         self.invalidate_demo()
         # 预热演示状态，避免插件/采集线程在启动窗口读到旧缓存
         log.info("启动后演示状态：%s", self.demo_active())
+        if self.cfg.get("desktop_shortcut"):
+            try:
+                shortcut.enable()
+            except Exception:
+                log.exception("桌面快捷方式创建失败")
         self.collector.start()
         self.shots.start()
         self.plugins.start()

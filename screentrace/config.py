@@ -99,6 +99,7 @@ DEFAULT_SETTINGS = {
     "deep_block_minutes": 20,
     "open_browser_on_start": True,
     "plugins_trusted": True,
+    "desktop_shortcut": False,
     "paused": False,
     "llm_enabled": False,
     "llm_base_url": "",

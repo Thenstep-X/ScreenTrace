@@ -488,7 +488,7 @@ function animateCharts(root) {
 /* ---------------- shell ---------------- */
 function fillShell() {
   const meta = S.meta || {};
-  $('#verText').textContent = 'v' + (meta.version || '1.3.1');
+  $('#verText').textContent = 'v' + (meta.version || '1.4.0');
   const dataDir = $('#dataDir');
   if (dataDir) dataDir.textContent = meta.data_dir || 'data/';
   document.title = '时迹 · ScreenTrace';
@@ -2181,6 +2181,16 @@ function renderSettings() {
       </div>
 
       <div class="card">
+        <div class="card-head"><div><div class="card-title">桌面快捷方式</div><div class="card-sub">从桌面直接打开时迹</div></div></div>
+        <div class="status-line" id="shortcutStatus" style="margin-bottom:12px">
+          <span class="dot" style="background:${st.shortcut ? 'var(--mint)' : 'var(--dim)'}"></span>
+          当前：${st.shortcut ? '已创建' : '未创建'}
+        </div>
+        ${settingSwitch('在桌面创建快捷方式', '开启并保存后，会在当前用户桌面创建「时迹 ScreenTrace.lnk」，使用应用图标；关闭会删除它。', 'desktop_shortcut', !!cfg.desktop_shortcut)}
+        <div class="hint" style="margin-top:10px">路径：${esc(st.shortcut_path || '')} · 修改后点顶部「保存设置」生效。</div>
+      </div>
+
+      <div class="card">
         <div class="card-head"><div><div class="card-title">文笔增强（可选）</div><div class="card-sub">接入任意 OpenAI 兼容接口</div></div></div>
         ${settingSwitch('启用 LLM 改写复盘', '开启后生成复盘时会把统计摘要发给你配置的接口，不包含截图与 OCR 原文。', 'llm_enabled', !!cfg.llm_enabled)}
         ${settingSwitch('随摘要发送截图关键词', '默认关闭。开启后会把 8 个高频截图关键词一起发送，方便改写更贴切。', 'llm_share_keywords', !!cfg.llm_share_keywords)}
@@ -2213,7 +2223,7 @@ function renderSettings() {
 
       <div class="card" style="grid-column:1/-1">
         <div class="card-head"><div><div class="card-title">关于时迹</div>
-          <div class="card-sub">v${esc(st.version || '1.3.1')} · 本地优先 · 无云同步</div></div></div>
+          <div class="card-sub">v${esc(st.version || '1.4.0')} · 本地优先 · 无云同步</div></div></div>
         <div class="hint" style="line-height:2">
           时迹每秒采样前台窗口，把碎片拼成会话与专注块；截图在本地用 Windows OCR 提炼文字；<br>
           每日 22:30、长空闲之后、关机与睡眠之前，它会用真实数据写一份复盘，并给出明天可以执行的三件事。<br>
@@ -2231,6 +2241,11 @@ function renderSettings() {
         const r = await api('/api/settings', { method: 'POST', body: { settings: collectSettings() } });
         S.settings.settings = r.settings;
         S.settings.llm_api_key_set = r.llm_api_key_set;
+        if (r.shortcut !== undefined) {
+          S.settings.shortcut = r.shortcut;
+          const line = $('#shortcutStatus');
+          if (line) line.innerHTML = `<span class="dot" style="background:${r.shortcut ? 'var(--mint)' : 'var(--dim)'}"></span>当前：${r.shortcut ? '已创建' : '未创建'}`;
+        }
         toast('设置已保存', 'ok');
         await refreshStatus();
       } catch (e) { toast(e.message, 'err'); }

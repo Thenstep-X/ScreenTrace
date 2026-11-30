@@ -15,7 +15,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import VERSION, autostart, ocr
+from . import VERSION, autostart, ocr, shortcut
 from .categorize import CATEGORIES, COLORS
 from .util import app_label, day_str, shift_day, today_str
 
@@ -488,6 +488,8 @@ def handle_api(app, method: str, path: str, query: dict, body: dict):
                 "settings": settings,
                 "llm_api_key_set": has_key,
                 "autostart": autostart.is_enabled(),
+                "shortcut": shortcut.is_enabled(),
+                "shortcut_path": str(shortcut.shortcut_path()),
                 "ocr": ocr.status(),
                 "data_dir": str(cfg.data_dir),
                 "version": VERSION,
@@ -498,10 +500,18 @@ def handle_api(app, method: str, path: str, query: dict, body: dict):
             cfg.set("llm_api_key", "")
         raw = body.get("settings") if isinstance(body.get("settings"), dict) else body
         changes = _sanitize_settings(raw)
+        if "desktop_shortcut" in changes:
+            try:
+                shortcut.sync(bool(changes["desktop_shortcut"]))
+            except Exception as exc:
+                log.exception("桌面快捷方式操作失败")
+                raise ApiError(f"桌面快捷方式操作失败：{exc}")
         if changes:
             cfg.update(changes)
         settings, has_key = _settings_view(cfg)
-        return {"ok": True, "settings": settings, "llm_api_key_set": has_key}
+        return {"ok": True, "settings": settings, "llm_api_key_set": has_key,
+                "shortcut": shortcut.is_enabled(),
+                "shortcut_path": str(shortcut.shortcut_path())}
 
     if path == "/api/rules":
         if method == "GET":
@@ -838,7 +848,8 @@ def _sanitize_settings(raw: dict) -> dict:
         raise ApiError("设置必须是 JSON 对象")
     changes = {}
     bool_keys = ["screenshots_enabled", "digest_on_shutdown", "digest_on_long_idle",
-                 "open_browser_on_start", "plugins_trusted", "llm_enabled", "llm_share_keywords"]
+                 "open_browser_on_start", "plugins_trusted", "desktop_shortcut",
+                 "llm_enabled", "llm_share_keywords"]
     int_ranges = {
         "idle_seconds": (30, 3600), "screenshot_interval": (30, 7200),
         "screenshot_retention_days": (1, 90), "screenshot_max_width": (640, 3840),
