@@ -1,4 +1,4 @@
-时迹 ScreenTrace v1.3.0 · 分发测试包
+时迹 ScreenTrace v1.3.1 · 分发测试包
 ====================================
 
 【运行环境】
@@ -63,7 +63,7 @@
 【测试】
 python -m unittest discover -s tests -v
 
-当前版本共 109 个单元测试。
+当前版本共 110 个单元测试。
 
 【常见问题】
 - 窗口打不开：先看 data/logs/screentrace.log；缺少 WebView2 时安装 Microsoft Edge WebView2 Runtime，或执行 python run.py --browser 用浏览器打开
@@ -73,5 +73,5 @@ python -m unittest discover -s tests -v
 - 截图一直是“桌面”：桌面会被主动跳过，这是隐私保护
 - 数字偏少：空闲默认 120 秒；看视频等标题会豁免空闲判定，可在设置里调整
 
-版本：1.3.0
+版本：1.3.1
 打包日期：2026-11-30

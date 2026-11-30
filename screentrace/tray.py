@@ -44,6 +44,15 @@ def _spawn_client() -> bool:
 
 def _icon_image():
     from PIL import Image, ImageDraw
+
+    for path in (ROOT / "assets" / "screentrace.png", ROOT / "assets" / "screentrace.ico"):
+        try:
+            with Image.open(path) as source:
+                return source.convert("RGBA").resize((64, 64), Image.LANCZOS)
+        except Exception:
+            continue
+
+    # 资源缺失时的兜底图形，保持托盘仍可用。
     size = 64
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)

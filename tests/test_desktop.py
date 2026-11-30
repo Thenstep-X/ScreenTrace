@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from screentrace.desktop import fit_geometry, load_state, save_state
+from screentrace.desktop import ensure_icon, fit_geometry, load_state, save_state
 
 
 class DesktopStateTests(unittest.TestCase):
@@ -29,6 +29,18 @@ class DesktopStateTests(unittest.TestCase):
         geom = fit_geometry({"width": 1200, "height": 760, "x": 99999, "y": 99999})
         self.assertLess(geom["x"], 99999)
         self.assertLess(geom["y"], 99999)
+
+    def test_ensure_icon_syncs_bundled_asset(self):
+        asset = Path(__file__).resolve().parent.parent / "assets" / "screentrace.ico"
+        self.assertTrue(asset.is_file())
+        with tempfile.TemporaryDirectory() as tmp:
+            path = ensure_icon(Path(tmp))
+            self.assertIsNotNone(path)
+            self.assertEqual(path.read_bytes(), asset.read_bytes())
+            from PIL import Image
+            with Image.open(path) as img:
+                self.assertEqual(img.size, (256, 256))
+                self.assertIn((32, 32), img.ico.sizes())
 
 
 if __name__ == "__main__":

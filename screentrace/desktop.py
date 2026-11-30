@@ -32,6 +32,11 @@ IMAGE_ICON = 1
 LR_LOADFROMFILE = 0x0010
 ICON_SMALL = 0
 ICON_BIG = 1
+GCLP_HICON = -14
+GCLP_HICONSM = -34
+SM_CXICON = 11
+SM_CXSMICON = 49
+APP_USER_MODEL_ID = "ScreenTrace.TimeTrace.1"
 
 RESIZE_HITS = {
     "left": 10, "right": 11, "top": 12,
@@ -43,8 +48,21 @@ _user32 = ctypes.windll.user32 if os.name == "nt" else None
 _dwmapi = ctypes.windll.dwmapi if os.name == "nt" else None
 
 
+def set_app_user_model_id() -> None:
+    """让 Windows 任务栏把进程当作“时迹”，而不是 pythonw.exe。"""
+    if os.name != "nt":
+        return
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            ctypes.c_wchar_p(APP_USER_MODEL_ID)
+        )
+    except Exception:
+        log.debug("AppUserModelID 设置失败", exc_info=True)
+
+
 def enable_dpi_awareness() -> None:
     """必须在任何窗口（含托盘、WebView）创建之前调用，否则高 DPI 屏上会按 100% 渲染。"""
+    set_app_user_model_id()
     if os.name != "nt":
         return
     try:
@@ -69,6 +87,8 @@ if os.name == "nt":
     _user32.SetWindowLongPtrW.argtypes = [wt.HWND, ctypes.c_int, ctypes.c_ssize_t]
     _user32.SendMessageW.restype = ctypes.c_ssize_t
     _user32.SendMessageW.argtypes = [wt.HWND, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t]
+    _user32.SetClassLongPtrW.restype = ctypes.c_ssize_t
+    _user32.SetClassLongPtrW.argtypes = [wt.HWND, ctypes.c_int, ctypes.c_ssize_t]
 
 
 def _get_int(name: str, default: int = 0) -> int:
@@ -250,9 +270,23 @@ def save_state(path: Path, state: dict) -> None:
 # ---------------- 图标 ----------------
 
 def ensure_icon(data_dir: Path) -> Path | None:
-    """生成用于任务栏/窗口的多尺寸 ICO；失败时返回 None。"""
+    """把内置的多尺寸 ICO 同步到数据目录；旧数据目录也会自动升级。"""
     path = Path(data_dir) / "screentrace.ico"
-    if path.exists() and path.stat().st_size > 0:
+    asset = Path(__file__).resolve().parent.parent / "assets" / "screentrace.ico"
+    try:
+        if asset.is_file():
+            blob = asset.read_bytes()
+            if not path.is_file() or path.read_bytes() != blob:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_suffix(".ico.tmp")
+                tmp.write_bytes(blob)
+                os.replace(tmp, path)
+            return path
+    except Exception:
+        log.debug("内置图标同步失败", exc_info=True)
+        if path.is_file() and path.stat().st_size > 0:
+            return path
+    if path.is_file() and path.stat().st_size > 0:
         return path
     try:
         from PIL import Image
@@ -377,6 +411,11 @@ class DesktopApi:
             self._window.show()
         except Exception:
             log.debug("显示窗口失败", exc_info=True)
+        if hwnd:
+            self._apply_taskbar_icon(hwnd)
+            refresh = threading.Timer(0.8, self._apply_taskbar_icon, args=(self._hwnd_now(),))
+            refresh.daemon = True
+            refresh.start()
         if self._state.get("maximized"):
             try:
                 self._window.maximize()
@@ -509,12 +548,16 @@ class DesktopApi:
             ico = ensure_icon(Config().data_dir)
             if not ico:
                 return
-            small = _user32.LoadImageW(None, str(ico), IMAGE_ICON, 16, 16, LR_LOADFROMFILE)
-            big = _user32.LoadImageW(None, str(ico), IMAGE_ICON, 32, 32, LR_LOADFROMFILE)
+            small_px = max(16, _get_int(SM_CXSMICON, 16))
+            big_px = max(32, _get_int(SM_CXICON, 32))
+            small = _user32.LoadImageW(None, str(ico), IMAGE_ICON, small_px, small_px, LR_LOADFROMFILE)
+            big = _user32.LoadImageW(None, str(ico), IMAGE_ICON, big_px, big_px, LR_LOADFROMFILE)
             if small:
                 _user32.SendMessageW(hwnd, WM_SETICON, ICON_SMALL, small)
+                _user32.SetClassLongPtrW(hwnd, GCLP_HICONSM, small)
             if big:
                 _user32.SendMessageW(hwnd, WM_SETICON, ICON_BIG, big)
+                _user32.SetClassLongPtrW(hwnd, GCLP_HICON, big)
         except Exception:
             log.debug("任务栏图标设置失败", exc_info=True)
 
@@ -579,6 +622,7 @@ def run_window(url: str, owner=None, port: int | None = None) -> int:
             marker.unlink()
         except Exception:
             pass
+    set_app_user_model_id()
     state_path = cfg.data_dir / "ui.json"
     state = fit_geometry(load_state(state_path))
     api = DesktopApi()

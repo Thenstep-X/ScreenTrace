@@ -488,7 +488,7 @@ function animateCharts(root) {
 /* ---------------- shell ---------------- */
 function fillShell() {
   const meta = S.meta || {};
-  $('#verText').textContent = 'v' + (meta.version || '1.3.0');
+  $('#verText').textContent = 'v' + (meta.version || '1.3.1');
   const dataDir = $('#dataDir');
   if (dataDir) dataDir.textContent = meta.data_dir || 'data/';
   document.title = '时迹 · ScreenTrace';
@@ -2213,7 +2213,7 @@ function renderSettings() {
 
       <div class="card" style="grid-column:1/-1">
         <div class="card-head"><div><div class="card-title">关于时迹</div>
-          <div class="card-sub">v${esc(st.version || '1.3.0')} · 本地优先 · 无云同步</div></div></div>
+          <div class="card-sub">v${esc(st.version || '1.3.1')} · 本地优先 · 无云同步</div></div></div>
         <div class="hint" style="line-height:2">
           时迹每秒采样前台窗口，把碎片拼成会话与专注块；截图在本地用 Windows OCR 提炼文字；<br>
           每日 22:30、长空闲之后、关机与睡眠之前，它会用真实数据写一份复盘，并给出明天可以执行的三件事。<br>
